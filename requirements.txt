@@ -1,0 +1,4 @@
+pygame-ce==2.5.8
+edge-tts
+opencv-python
+mediapipe==1.2.3

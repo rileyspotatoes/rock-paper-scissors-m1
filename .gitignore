@@ -1,5 +1,8 @@
 # Object file
 *.o
 
+# Enviroment File
+*.env
+
 # Ada Library Information
 *.ali
