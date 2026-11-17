@@ -1,4 +1,13 @@
+# Game
 pygame-ce==2.5.8
+
+# Text-to-speech
 edge-tts
+
+# Computer vision
+ultralytics
 opencv-python
-mediapipe==1.2.3
+
+# Machine learning / GPU training
+torch>=2.12
+torchvision

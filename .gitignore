@@ -1,8 +1,19 @@
-# Object file
+# Object files
 *.o
 
-# Enviroment File
+# Environment files
 *.env
+.venv/
 
 # Ada Library Information
 *.ali
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Dataset (shared separately)
+dataset/
+
+# Training outputs
+runs/

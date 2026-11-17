@@ -1,5 +1,5 @@
 
-from CPS_Stuff.speech import say
+from speech import say
 
 # Uncomment on Raspberry Pi with servo hardware configured
 # from adafruit_servokit import ServoKit

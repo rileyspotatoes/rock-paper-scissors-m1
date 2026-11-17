@@ -1,6 +1,8 @@
 #across most statistics, rock is most common, then paper, then scissors
 #we could have the model throw rock 2 times to force a tie, then scissors afterward
 
+from vision import opponent_hands
+
 score_mapping = {
         "R" : "S", # rock beats scissors
         "S" : "P", # scissors beats paper
@@ -35,7 +37,6 @@ def minus_one_hand(opponent_hands, model_hands):
     return weighted_hands
 
 # Testing Code:
-opponent_hands = ["R", "P"]
 model_hands = ["R", "S"]
 
 print(minus_one_hand(opponent_hands, model_hands))
