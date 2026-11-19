@@ -1,3 +1,8 @@
+
+# ==========================================
+# PROJECT REQUIREMENTS
+# ==========================================
+
 # Game
 pygame-ce==2.5.8
 
@@ -8,6 +13,25 @@ edge-tts
 ultralytics
 opencv-python
 
-# Machine learning / GPU training
-torch>=2.12
-torchvision
+# ==========================================
+# PYTORCH INSTALLATION
+# ==========================================
+# PyTorch must be installed separately to ensure
+# the correct version is selected for each system.
+#
+# STEP 1: Install project requirements
+# python -m pip install -r requirements.txt
+#
+# STEP 2: Install PyTorch
+#
+# NVIDIA GPU (CUDA 13.0):
+# python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cu130
+#
+# CPU ONLY (no NVIDIA GPU):
+# python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+#
+# NOTE:
+# Run ONLY ONE of the two PyTorch installation commands.
+# Check https://pytorch.org/get-started/locally/
+# for other supported CUDA versions.
+# ==========================================

@@ -16,4 +16,4 @@ __pycache__/
 dataset/
 
 # Training outputs
-runs/
+yolo26n.pt
