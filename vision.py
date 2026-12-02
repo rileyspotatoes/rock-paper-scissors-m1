@@ -95,6 +95,9 @@ def recognize_opponent_hands() -> list[str] | None:
         if not cap.isOpened():
             raise RuntimeError("Could not open webcam.")
 
+        cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
+        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+
         print("Webcam running. Press Q to exit.")
         while True:
             success, frame = cap.read()
@@ -102,9 +105,9 @@ def recognize_opponent_hands() -> list[str] | None:
                 return None
 
             frame = cv2.flip(frame, 1)
+            # Use the input size saved in the trained checkpoint.
             result = model.predict(
                 source=frame,
-                imgsz=640,
                 conf=MIN_CONFIDENCE,
                 verbose=False,
             )[0]

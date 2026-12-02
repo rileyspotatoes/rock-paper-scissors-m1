@@ -9,6 +9,7 @@ import yaml
 
 PROJECT_DIR = Path(__file__).resolve().parent
 GESTURES = ["Paper", "Rock", "Scissors"]
+TRAIN_IMAGE_SIZE = 640
 
 
 def copy_split(image_dirs, destination, class_ids):
@@ -122,7 +123,7 @@ def main():
         model.train(
             data=str(data_file),
             epochs=50,
-            imgsz=640,
+            imgsz=TRAIN_IMAGE_SIZE,
             batch=8,
             patience=15,
             device=0,           # Use the first NVIDIA GPU
@@ -130,7 +131,7 @@ def main():
         )
 
         # Run the model over the validation dataset
-        metrics = model.val(data=str(data_file), device=0)
+        metrics = model.val(data=str(data_file), imgsz=TRAIN_IMAGE_SIZE, device=0)
 
         # Save the trained model
         model.export(format="onnx")  # onnx = Open Neural Network Exchange file type
