@@ -12,6 +12,7 @@ edge-tts
 # Computer vision
 ultralytics
 opencv-python
+mediapipe
 
 # ==========================================
 # PYTORCH INSTALLATION

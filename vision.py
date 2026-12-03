@@ -23,6 +23,10 @@ class HandDetection:
     def center_x(self) -> float:
         return (self.bounds[0] + self.bounds[2]) / 2
 
+    @property
+    def center_y(self) -> float:
+        return (self.bounds[1] + self.bounds[3]) / 2
+
 
 def boxes_overlap(first: HandDetection, second: HandDetection) -> bool:
     ax1, ay1, ax2, ay2 = first.bounds
@@ -73,15 +77,46 @@ class GestureConfirmation:
         return None
 
 
-def recognize_opponent_hands() -> list[str] | None:
-    """Read the webcam until a gesture pair is confirmed or capture ends."""
-    import cv2
+def load_model():
+    """Load the trained YOLO rock/paper/scissors model."""
     from ultralytics import YOLO
 
     if not MODEL_PATH.is_file():
         raise FileNotFoundError(f"Trained YOLO model not found at: {MODEL_PATH}")
 
-    model = YOLO(str(MODEL_PATH))
+    return YOLO(str(MODEL_PATH))
+
+
+def detect_hands(model, frame, confidence=MIN_CONFIDENCE, image_size=None) -> list[HandDetection]:
+    """Every distinct rock, paper or scissors hand the model finds in one BGR image."""
+    # Without image_size, use the input size saved in the trained checkpoint.
+    options = {} if image_size is None else {"imgsz": image_size}
+    result = model.predict(
+        source=frame,
+        conf=confidence,
+        verbose=False,
+        **options,
+    )[0]
+
+    detections = []
+    for box in result.boxes.cpu():
+        class_id = int(box.cls.item())
+        gesture = GESTURE_MAP.get(result.names[class_id].lower())
+        if gesture is not None:
+            detections.append(HandDetection(
+                bounds=tuple(box.xyxy[0].tolist()),
+                gesture=gesture,
+                confidence=float(box.conf.item()),
+            ))
+
+    return distinct_hands(detections)
+
+
+def recognize_opponent_hands() -> list[str] | None:
+    """Read the webcam until a gesture pair is confirmed or capture ends."""
+    import cv2
+
+    model = load_model()
     print("Model classes:", model.names)
 
     cap = cv2.VideoCapture(0, cv2.CAP_DSHOW)
@@ -105,25 +140,7 @@ def recognize_opponent_hands() -> list[str] | None:
                 return None
 
             frame = cv2.flip(frame, 1)
-            # Use the input size saved in the trained checkpoint.
-            result = model.predict(
-                source=frame,
-                conf=MIN_CONFIDENCE,
-                verbose=False,
-            )[0]
-
-            detections = []
-            for box in result.boxes.cpu():
-                class_id = int(box.cls.item())
-                gesture = GESTURE_MAP.get(result.names[class_id].lower())
-                if gesture is not None:
-                    detections.append(HandDetection(
-                        bounds=tuple(box.xyxy[0].tolist()),
-                        gesture=gesture,
-                        confidence=float(box.conf.item()),
-                    ))
-
-            hands = distinct_hands(detections)
+            hands = detect_hands(model, frame)
             opponent_hands = confirmation.update(hands)
 
             color = (0, 255, 0)
