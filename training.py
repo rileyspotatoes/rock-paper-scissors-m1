@@ -97,8 +97,9 @@ def prepare_datasets(project_dir, work_dir):
                 image_dirs = [image_dirs]
             images, boxes = copy_split(image_dirs, work_dir / folder.name / split, class_ids)
             if split == "train" and not boxes:
-                raise ValueError(f"No training bounding boxes found in {folder.name}.")
-            paths.append(str(images))
+                print(
+                    f"Using {folder.name} as a negative-only dataset."
+                )
 
         print(f"Using {folder.name} for training and validation.")
 
@@ -112,33 +113,82 @@ def prepare_datasets(project_dir, work_dir):
     return config_file
 
 
+
 def main():
     with TemporaryDirectory(prefix="rps-training-") as temp_dir:
         data_file = prepare_datasets(PROJECT_DIR, Path(temp_dir))
 
-        # Load pretrained model
-        model = YOLO("yolo26n.pt")
+        # Load previously trained weights
+        weights = PROJECT_DIR / "runs/detect/train/weights/best.pt"
+        model = YOLO(str(weights))
 
-        # Train on the combined datasets
         model.train(
             data=str(data_file),
+
+            # General training parameters
             epochs=50,
             imgsz=TRAIN_IMAGE_SIZE,
             batch=8,
-            patience=15,
-            device=0,           # Use the first NVIDIA GPU
-            workers=4           # Uses 4 data loading workers instead of default 8
+            patience=20,
+            device=0,
+            workers=4,
+            amp=True,
+
+            # Fine-tuning parameters
+            optimizer="AdamW",
+            lr0=0.0005,
+            lrf=0.05,
+            cos_lr=True,
+            warmup_epochs=1.0,
+            weight_decay=0.0005,
+            cls=1.0,
+
+            # Geometric augmentation
+            degrees=20.0,
+            translate=0.1,
+            scale=0.4,
+            fliplr=0.5,
+            flipud=0.1,
+            shear=0.0,
+            perspective=0.0,
+
+            # Colour and lighting augmentation
+            hsv_h=0.015,
+            hsv_s=0.4,
+            hsv_v=0.4,
+
+            # Image composition augmentation
+            mosaic=0.3,
+            close_mosaic=15,
+            mixup=0.0,
+
+            # Save training results
+            freeze=0,
+            save_period=5,
+            resume=False,
+            plots=True,
+            project=str(PROJECT_DIR / "runs/detect"),
+            name="rps_finetuned"
         )
 
-        # Run the model over the validation dataset
-        metrics = model.val(data=str(data_file), imgsz=TRAIN_IMAGE_SIZE, device=0)
+        # Load the best checkpoint from fine-tuning
+        best_weights = Path(model.trainer.save_dir) / "weights/best.pt"
+        model = YOLO(str(best_weights))
 
-        # Save the trained model
-        model.export(format="onnx")  # onnx = Open Neural Network Exchange file type
+        # Validate the model
+        metrics = model.val(
+            data=str(data_file),
+            imgsz=TRAIN_IMAGE_SIZE,
+            device=0
+        )
+
+        # Export the best trained model
+        model.export(format="onnx")
 
     print(f"Precision: {metrics.box.mp:.4f}")
     print(f"Recall: {metrics.box.mr:.4f}")
     print(f"mAP50: {metrics.box.map50:.4f}")
+    print(f"mAP50-95: {metrics.box.map:.4f}")
 
 
 if __name__ == "__main__":
