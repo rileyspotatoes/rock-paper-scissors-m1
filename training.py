@@ -100,8 +100,13 @@ def prepare_datasets(project_dir, work_dir):
                 print(
                     f"Using {folder.name} as a negative-only dataset."
                 )
+            
+            paths.append(str(images))
 
         print(f"Using {folder.name} for training and validation.")
+
+    print("Training datasets:", combined["train"])
+    print("Validation datasets:", combined["val"])
 
     if not combined["train"]:
         raise FileNotFoundError("Add a YOLO dataset with data.yaml under dataset/ or dataset1/, dataset2/, etc.")
