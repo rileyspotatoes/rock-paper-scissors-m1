@@ -7,7 +7,7 @@ import pygame
 
 from game import HEIGHT, WIDTH, art
 from game.round import BEAT, COUNTDOWN_WORDS, Match, Phase
-from vision import REQUIRED_STABLE_FRAMES
+from vision import REQUIRED_STABLE_SECONDS
 
 SPLIT = 520  # x position where the computer's side ends and the player's begins
 CENTER = (SPLIT, HEIGHT // 2)  # the rock/paper/scissors display sits on the dividing line
@@ -66,7 +66,7 @@ class CpuGame:
         snapshot = self.camera.latest()
         if snapshot is not None and snapshot is not self.snapshot:
             self.snapshot = snapshot
-            self.match.see(snapshot.result)
+            self.match.see(snapshot.result, snapshot.captured_at)
 
     def draw(self, screen: pygame.Surface) -> None:
         canvas = self.canvas
@@ -234,10 +234,10 @@ class CpuGame:
         art.draw_text(canvas, detail, 22, (548, 628), display=False)
 
         if self.camera_ready and match.phase in (Phase.SHOOT, Phase.MINUS_ONE):
-            for pip in range(REQUIRED_STABLE_FRAMES):
+            for pip in range(8):
                 center = (560 + pip * 34, 602)
                 pygame.draw.circle(canvas, art.INK, center, 14)
-                if pip < match.stable_frames:
+                if match.stable_seconds >= REQUIRED_STABLE_SECONDS * (pip + 1) / 8:
                     pygame.draw.circle(canvas, art.YELLOW, center, 10)
 
         kept = match.user_hands.index(match.user_keep) if match.user_keep else None

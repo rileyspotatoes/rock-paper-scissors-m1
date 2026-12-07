@@ -24,13 +24,14 @@ class Snapshot:
     number: int  # counts frames that have been read, starting at 1
     frame: np.ndarray  # the exact BGR image that `result` was read from
     result: object
+    captured_at: float
 
 
 class HandCamera:
     def __init__(self):
         self.error: str | None = None
         self._job: Job | None = None  # None while no screen wants the webcam
-        self._frame: tuple[Job, np.ndarray] | None = None
+        self._frame: tuple[Job, np.ndarray, float] | None = None
         self._latest: Snapshot | None = None
         self._fresh_frame = threading.Event()
         self._stopping = threading.Event()
@@ -95,7 +96,8 @@ class HandCamera:
                 success, frame = cap.read()
                 if not success:
                     raise RuntimeError("The webcam stopped sending frames.")
-                self._frame = (job, cv2.flip(frame, 1) if job.mirrored else frame)
+                captured_at = time.monotonic()
+                self._frame = (job, cv2.flip(frame, 1) if job.mirrored else frame, captured_at)
                 self._fresh_frame.set()
         finally:
             cap.release()
@@ -106,10 +108,10 @@ class HandCamera:
             if not self._fresh_frame.wait(timeout=0.2):
                 continue
             # Take the frame before clearing, so no frame is ever read twice.
-            job, frame = self._frame
+            job, frame, captured_at = self._frame
             self._fresh_frame.clear()
             if job is not self._job:
                 continue
 
             number += 1
-            self._latest = Snapshot(job, number, frame, job.read(frame))
+            self._latest = Snapshot(job, number, frame, job.read(frame), captured_at)

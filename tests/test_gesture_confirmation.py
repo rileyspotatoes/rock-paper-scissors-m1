@@ -1,6 +1,8 @@
 import unittest
 
-from vision import REQUIRED_STABLE_FRAMES, GestureConfirmation, HandDetection, distinct_hands
+from game.round import SingleHandConfirmation
+from players import Table, TableConsensus
+from vision import REQUIRED_STABLE_SECONDS, GestureConfirmation, HandDetection, distinct_hands
 
 
 class GestureConfirmationTests(unittest.TestCase):
@@ -11,16 +13,33 @@ class GestureConfirmationTests(unittest.TestCase):
 
     def test_overlapping_rock_and_paper_count_as_one_hand(self):
         nested_rock = HandDetection((35, 45, 90, 110), "R", 0.85)
-        for _ in range(REQUIRED_STABLE_FRAMES + 1):
+        for observed_at in (0.0, 0.5, 1.0, 2.0):
             hands = distinct_hands([nested_rock, self.left])
             self.assertEqual(hands, [self.left])
-            self.assertIsNone(self.confirmation.update(hands))
+            self.assertIsNone(self.confirmation.update(hands, observed_at))
 
-    def test_confirms_in_screen_order_after_eight_stable_frames(self):
-        for _ in range(REQUIRED_STABLE_FRAMES - 1):
-            self.assertIsNone(self.confirmation.update([self.right, self.left]))
+    def test_confirms_in_screen_order_after_one_second(self):
+        hands = [self.right, self.left]
+        for observed_at in (0.0, 0.2, 0.73, 0.99):
+            self.assertIsNone(self.confirmation.update(hands, observed_at))
 
-        self.assertEqual(self.confirmation.update([self.left, self.right]), ["P", "R"])
+        self.assertEqual(self.confirmation.update(hands, REQUIRED_STABLE_SECONDS), ["P", "R"])
+
+    def test_table_and_kept_hand_require_a_full_second(self):
+        table = Table(self.left, self.right, self.left, self.right)
+        consensus = TableConsensus()
+        self.assertFalse(consensus.update(table, 0.0))
+        self.assertFalse(consensus.update(table, 0.99))
+        self.assertFalse(consensus.update(None, 1.0))
+        self.assertFalse(consensus.update(table, 2.0))
+        self.assertTrue(consensus.update(table, 3.0))
+
+        single = SingleHandConfirmation(["P"])
+        self.assertIsNone(single.update([self.left], 0.0))
+        self.assertIsNone(single.update([self.right], 0.8))
+        self.assertIsNone(single.update([self.left], 1.0))
+        self.assertIsNone(single.update([self.left], 1.99))
+        self.assertEqual(single.update([self.left], 2.0), "P")
 
     def test_missing_extra_or_changed_gesture_restarts_streak(self):
         left_rock = HandDetection(self.left.bounds, "R", self.left.confidence)
@@ -34,12 +53,12 @@ class GestureConfirmationTests(unittest.TestCase):
         for interruption in interruptions:
             with self.subTest(interruption=interruption):
                 confirmation = GestureConfirmation()
-                for _ in range(REQUIRED_STABLE_FRAMES - 1):
-                    self.assertIsNone(confirmation.update([self.left, self.right]))
-                self.assertIsNone(confirmation.update(interruption))
-                for _ in range(REQUIRED_STABLE_FRAMES - 1):
-                    self.assertIsNone(confirmation.update([self.left, self.right]))
-                self.assertEqual(confirmation.update([self.left, self.right]), ["P", "R"])
+                self.assertIsNone(confirmation.update([self.left, self.right], 0.0))
+                self.assertIsNone(confirmation.update([self.left, self.right], 0.9))
+                self.assertIsNone(confirmation.update(interruption, 1.0))
+                self.assertIsNone(confirmation.update([self.left, self.right], 1.5))
+                self.assertIsNone(confirmation.update([self.left, self.right], 2.49))
+                self.assertEqual(confirmation.update([self.left, self.right], 2.5), ["P", "R"])
 
 
 if __name__ == "__main__":

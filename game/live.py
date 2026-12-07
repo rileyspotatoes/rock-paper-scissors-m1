@@ -6,7 +6,7 @@ from advisor import TRAINED, advise
 from game import art
 from game.advisor_view import ImageView, describe, draw_advice_panel, draw_hand_boxes, draw_player_tags
 from players import MIRROR, TableConsensus
-from vision import REQUIRED_STABLE_FRAMES
+from vision import REQUIRED_STABLE_SECONDS
 
 VIEW_AREA = pygame.Rect(24, 92, 800, 450)
 NEXT_BUTTON = pygame.Rect(604, 634, 220, 54)
@@ -65,7 +65,7 @@ class LiveAdvisor:
         if snapshot is not None and snapshot is not self.snapshot:
             self.snapshot = snapshot
             table = snapshot.result.table
-            if self.consensus.update(table):
+            if self.consensus.update(table, snapshot.captured_at):
                 # Freeze the exact frame that completed the consensus.
                 self.locked = snapshot
                 self.advice = advise(table.p1, table.p2)
@@ -78,7 +78,7 @@ class LiveAdvisor:
         self._draw_status(canvas)
         table = self.locked.result.table if self.locked else None
         draw_advice_panel(canvas, table, self.advice, "Hold all four hands still in view. The advice appears "
-                          f"once the reading has stayed the same for {REQUIRED_STABLE_FRAMES} frames.")
+                          f"once the reading has stayed the same for {REQUIRED_STABLE_SECONDS:g} second.")
 
     def _draw_view(self, canvas, shown) -> None:
         image = self.locked.frame if self.locked else self.frame
@@ -109,17 +109,17 @@ class LiveAdvisor:
         if self.snapshot is None:
             return "Loading...", "Hand recognition takes a few seconds to start."
         problem = self.snapshot.result.problem
-        return (f"Stability: {self.consensus.stable_frames}/{REQUIRED_STABLE_FRAMES} frames",
+        return (f"Stability: {self.consensus.stable_seconds:.1f}/{REQUIRED_STABLE_SECONDS:g} s",
                 problem or "All four hands found. Hold them still.")
 
     def _draw_status(self, canvas) -> None:
         headline, detail = self._status_lines()
         row = art.draw_text(canvas, headline, 34, (30, 560), outline=3)
         if self.locked is None and self.snapshot is not None and not self.camera.error:
-            for pip in range(REQUIRED_STABLE_FRAMES):
+            for pip in range(8):
                 center = (row.right + 30 + pip * 34, row.centery)
                 pygame.draw.circle(canvas, art.INK, center, 14)
-                if pip < self.consensus.stable_frames:
+                if self.consensus.stable_seconds >= REQUIRED_STABLE_SECONDS * (pip + 1) / 8:
                     pygame.draw.circle(canvas, art.YELLOW, center, 10)
 
         for index, line in enumerate(art.wrap(detail, art.font(22, False), 550)[:3]):

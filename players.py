@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from vision import REQUIRED_STABLE_FRAMES, HandDetection
+from vision import HandDetection, StableReading
 
 LIVE = "live"  # side-on camera: Player 1 in the left half of the frame, Player 2 in the right
 MIRROR = "mirror"  # LIVE flipped left to right, as a webcam preview is: Player 1 in the right half
@@ -70,24 +70,9 @@ def assign_players(hands: list[HandDetection], image_size: tuple[int, int], layo
     return Table(p1_left, p1_right, p2_left, p2_right)
 
 
-class TableConsensus:
-    """vision.GestureConfirmation for four hands: the same reading on consecutive frames."""
+class TableConsensus(StableReading):
+    """Confirm the same four gestures over the required observation time."""
 
-    def __init__(self):
-        self.candidate: tuple[str, ...] | None = None
-        self.stable_frames = 0
-
-    def update(self, table: Table | None) -> bool:
-        """Feed in one frame's Table (None if it had no clean reading). True once locked in."""
-        if table is None:
-            self.candidate = None
-            self.stable_frames = 0
-            return False
-
-        reading = table.p1 + table.p2
-        if reading == self.candidate:
-            self.stable_frames += 1
-        else:
-            self.candidate = reading
-            self.stable_frames = 1
-        return self.stable_frames >= REQUIRED_STABLE_FRAMES
+    def update(self, table: Table | None, observed_at: float | None = None) -> bool:
+        reading = table.p1 + table.p2 if table is not None else None
+        return self._agrees(reading, observed_at)

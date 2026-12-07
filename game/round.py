@@ -3,7 +3,7 @@
 from enum import Enum, auto
 
 from computer import choose_hand_to_keep, pick_hands, round_result
-from vision import REQUIRED_STABLE_FRAMES, GestureConfirmation, HandDetection
+from vision import GestureConfirmation, HandDetection, StableReading
 
 BEAT = 0.65  # seconds per "rock", "paper", "scissors" call
 COUNTDOWN_WORDS = ("ROCK", "PAPER", "SCISSORS")
@@ -20,30 +20,18 @@ class Phase(Enum):
     RESULT = auto()
 
 
-class SingleHandConfirmation:
-    """vision.GestureConfirmation for the one hand left after "minus one"."""
+class SingleHandConfirmation(StableReading):
+    """Confirm the one allowed hand left after minus one."""
 
     def __init__(self, allowed: list[str]):
+        super().__init__()
         self.allowed = set(allowed)
-        self.candidate: str | None = None
-        self.stable_frames = 0
 
-    def update(self, hands: list[HandDetection]) -> str | None:
+    def update(self, hands: list[HandDetection], observed_at: float | None = None) -> str | None:
         gesture = hands[0].gesture if len(hands) == 1 else None
         if gesture not in self.allowed:
-            self.candidate = None
-            self.stable_frames = 0
-            return None
-
-        if gesture == self.candidate:
-            self.stable_frames += 1
-        else:
-            self.candidate = gesture
-            self.stable_frames = 1
-
-        if self.stable_frames >= REQUIRED_STABLE_FRAMES:
-            return gesture
-        return None
+            gesture = None
+        return gesture if self._agrees(gesture, observed_at) else None
 
 
 class Match:
@@ -64,13 +52,13 @@ class Match:
         self._single = SingleHandConfirmation([])
 
     @property
-    def stable_frames(self) -> int:
+    def stable_seconds(self) -> float:
         """Progress towards the gesture confirmation the round is waiting on."""
         if self.phase is Phase.SHOOT:
-            return self._pair.stable_frames
+            return self._pair.stable_seconds
         if self.phase is Phase.MINUS_ONE:
-            return self._single.stable_frames
-        return 0
+            return self._single.stable_seconds
+        return 0.0
 
     def start_round(self) -> None:
         self.cpu_hands = pick_hands()
@@ -91,10 +79,10 @@ class Match:
         elif self.phase is Phase.MINUS_ONE and self.clock >= DROP_TIMEOUT:
             self._call_off("Too slow! You kept both hands up.")
 
-    def see(self, hands: list[HandDetection]) -> None:
+    def see(self, hands: list[HandDetection], observed_at: float | None = None) -> None:
         """Feed in the hands found in one camera frame."""
         if self.phase is Phase.SHOOT:
-            pair = self._pair.update(hands)
+            pair = self._pair.update(hands, observed_at)
             if pair is not None:
                 self.user_hands = pair
                 # Locked in before the player drops a hand; only shown at the result.
@@ -102,7 +90,7 @@ class Match:
                 self._single = SingleHandConfirmation(pair)
                 self._enter(Phase.MINUS_ONE)
         elif self.phase is Phase.MINUS_ONE and self.clock >= DROP_DELAY:
-            kept = self._single.update(hands)
+            kept = self._single.update(hands, observed_at)
             if kept is not None:
                 self.user_keep = kept
                 self.outcome = round_result(kept, self.cpu_keep)

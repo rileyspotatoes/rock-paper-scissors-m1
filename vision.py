@@ -1,9 +1,10 @@
 from dataclasses import dataclass
 from pathlib import Path
+from time import monotonic
 
 MODEL_PATH = Path(__file__).resolve().parent / "runs/detect/rps_finetuned/weights/best.pt"
 MIN_CONFIDENCE = 0.62
-REQUIRED_STABLE_FRAMES = 8
+REQUIRED_STABLE_SECONDS = 1.0
 DUPLICATE_OVERLAP = 0.65
 
 GESTURE_MAP = {
@@ -52,29 +53,36 @@ def distinct_hands(detections: list[HandDetection]) -> list[HandDetection]:
     return hands
 
 
-class GestureConfirmation:
-    def __init__(self):
-        self.candidate: tuple[str, str] | None = None
-        self.stable_frames = 0
+class StableReading:
+    """Measure elapsed time across matching, valid camera observations."""
 
-    def update(self, hands: list[HandDetection]) -> list[str] | None:
+    def __init__(self):
+        self.candidate: tuple[str, ...] | str | None = None
+        self.stable_seconds = 0.0
+        self._started_at = 0.0
+
+    def _agrees(self, reading: tuple[str, ...] | str | None, observed_at: float | None) -> bool:
+        now = monotonic() if observed_at is None else observed_at
+        if reading is None or reading != self.candidate:
+            self.candidate = reading
+            self._started_at = now
+            self.stable_seconds = 0.0
+            return False
+
+        self.stable_seconds = now - self._started_at
+        return self.stable_seconds >= REQUIRED_STABLE_SECONDS
+
+
+class GestureConfirmation(StableReading):
+    def update(self, hands: list[HandDetection], observed_at: float | None = None) -> list[str] | None:
         """Return the confirmed pair in left-to-right webcam order."""
         if len(hands) != 2:
-            self.candidate = None
-            self.stable_frames = 0
+            self._agrees(None, observed_at)
             return None
 
         left, right = sorted(hands, key=lambda hand: hand.center_x)
         pair = (left.gesture, right.gesture)
-        if pair == self.candidate:
-            self.stable_frames += 1
-        else:
-            self.candidate = pair
-            self.stable_frames = 1
-
-        if self.stable_frames >= REQUIRED_STABLE_FRAMES:
-            return list(pair)
-        return None
+        return list(pair) if self._agrees(pair, observed_at) else None
 
 
 def load_model():
@@ -139,9 +147,10 @@ def recognize_opponent_hands() -> list[str] | None:
             if not success:
                 return None
 
+            captured_at = monotonic()
             frame = cv2.flip(frame, 1)
             hands = detect_hands(model, frame)
-            opponent_hands = confirmation.update(hands)
+            opponent_hands = confirmation.update(hands, captured_at)
 
             color = (0, 255, 0)
             for hand in hands:
@@ -152,7 +161,7 @@ def recognize_opponent_hands() -> list[str] | None:
                     (x1, max(25, y1 - 10)), cv2.FONT_HERSHEY_SIMPLEX, 0.65, color, 2,
                 )
 
-            status = f"Hold both gestures: {confirmation.stable_frames}/{REQUIRED_STABLE_FRAMES}"
+            status = f"Hold both gestures: {confirmation.stable_seconds:.1f}/{REQUIRED_STABLE_SECONDS:g} s"
             if opponent_hands is not None:
                 status = f"Confirmed: {' '.join(opponent_hands)}"
 
