@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-MODEL_PATH = Path(__file__).resolve().parent / "runs/detect/train/weights/best.pt"
+MODEL_PATH = Path(__file__).resolve().parent / "runs/detect/rps_finetuned/weights/best.pt"
 MIN_CONFIDENCE = 0.62
 REQUIRED_STABLE_FRAMES = 8
 DUPLICATE_OVERLAP = 0.65
