@@ -84,13 +84,14 @@ Additional hardware-specific dependencies may be required.
 
 ### Running the Project
 
-The completed application is intended to run through:
+From the project root (after `pip install -r requirements.txt`):
 
 ```bash
-python main.py
+py -m game
+python main.py sample_images/sample_1.jpg
 ```
 
-*Full execution instructions will be provided once module integration is complete.*
+`py -m game` opens the pygame UI (upload a photo, live webcam, or vs computer). `python main.py` prints advice in the terminal for one image — pass any path to your four-hand photo. Full report + notebook details are in `AISE_3350A_FINAL_REPORT.ipynb`.
 
 ## 7. Testing and Evaluation
 
